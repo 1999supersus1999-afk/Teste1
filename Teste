@@ -1,0 +1,255 @@
+-- Serviços
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+-- Variáveis
+local auto = false
+local anti = false
+local fly = false
+
+local bv, bg
+local podeUsar = {}
+
+-- GUI
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn = false
+
+-- FRAME
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 200, 0, 200)
+frame.Position = UDim2.new(0.5, -100, 0.6, 0)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,15)
+
+local stroke = Instance.new("UIStroke", frame)
+stroke.Thickness = 3
+stroke.Color = Color3.new(1,1,1)
+
+-- BARRA DE TOPO (DRAG)
+local topBar = Instance.new("Frame", frame)
+topBar.Size = UDim2.new(1,0,0,30)
+topBar.BackgroundColor3 = Color3.fromRGB(50,50,50)
+Instance.new("UICorner", topBar)
+
+-- DRAG
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+topBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+topBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and input == dragInput then
+		update(input)
+	end
+end)
+
+-- FUNÇÃO BOTÃO
+local function criarBotao(texto, posY)
+	local btn = Instance.new("TextButton", frame)
+	btn.Size = UDim2.new(1,-20,0,40)
+	btn.Position = UDim2.new(0,10,0,posY)
+	btn.Text = texto..": OFF"
+	btn.BackgroundColor3 = Color3.fromRGB(170,0,0)
+	btn.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", btn)
+	return btn
+end
+
+local autoBtn = criarBotao("AUTO", 40)
+local antiBtn = criarBotao("ANTI", 85)
+local flyBtn  = criarBotao("FLY", 130)
+
+-- BOTÕES MOBILE FLY
+local upBtn = Instance.new("TextButton", gui)
+upBtn.Size = UDim2.new(0,50,0,50)
+upBtn.Position = UDim2.new(1,-60,1,-120)
+upBtn.Text = "⬆"
+upBtn.Visible = false
+
+local downBtn = Instance.new("TextButton", gui)
+downBtn.Size = UDim2.new(0,50,0,50)
+downBtn.Position = UDim2.new(1,-60,1,-60)
+downBtn.Text = "⬇"
+downBtn.Visible = false
+
+Instance.new("UICorner", upBtn)
+Instance.new("UICorner", downBtn)
+
+local subir = false
+local descer = false
+
+upBtn.MouseButton1Down:Connect(function() subir = true end)
+upBtn.MouseButton1Up:Connect(function() subir = false end)
+
+downBtn.MouseButton1Down:Connect(function() descer = true end)
+downBtn.MouseButton1Up:Connect(function() descer = false end)
+
+-- TOGGLES
+autoBtn.MouseButton1Click:Connect(function()
+	auto = not auto
+	autoBtn.Text = "AUTO: "..(auto and "ON" or "OFF")
+	autoBtn.BackgroundColor3 = auto and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+end)
+
+antiBtn.MouseButton1Click:Connect(function()
+	anti = not anti
+	antiBtn.Text = "ANTI: "..(anti and "ON" or "OFF")
+	antiBtn.BackgroundColor3 = anti and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+end)
+
+flyBtn.MouseButton1Click:Connect(function()
+	fly = not fly
+	flyBtn.Text = "FLY: "..(fly and "ON" or "OFF")
+	flyBtn.BackgroundColor3 = fly and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+
+	upBtn.Visible = fly
+	downBtn.Visible = fly
+
+	local char = player.Character
+	if not char then return end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+
+	if fly then
+		bv = Instance.new("BodyVelocity", hrp)
+		bv.MaxForce = Vector3.new(999999,999999,999999)
+
+		bg = Instance.new("BodyGyro", hrp)
+		bg.MaxTorque = Vector3.new(999999,999999,999999)
+		bg.CFrame = hrp.CFrame
+	else
+		if bv then bv:Destroy() end
+		if bg then bg:Destroy() end
+	end
+end)
+
+-- FLY MOBILE
+RunService.RenderStepped:Connect(function()
+	if fly and player.Character and bv then
+		local char = player.Character
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		local hum = char:FindFirstChildOfClass("Humanoid")
+
+		if hrp and hum then
+			local move = hum.MoveDirection * 50
+			local y = 0
+			if subir then y = 50 end
+			if descer then y = -50 end
+
+			bv.Velocity = Vector3.new(move.X, y, move.Z)
+		end
+	end
+end)
+
+-- ANTI HIT
+RunService.RenderStepped:Connect(function()
+	if anti and player.Character then
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Running)
+
+			if hum.WalkSpeed < 16 then
+				hum.WalkSpeed = 16
+			end
+
+			local state = hum:GetState()
+			if state == Enum.HumanoidStateType.Ragdoll
+			or state == Enum.HumanoidStateType.FallingDown
+			or state == Enum.HumanoidStateType.Physics then
+				hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+			end
+		end
+	end
+end)
+
+-- AUTO COLLECT
+local function monitorPrompt(prompt)
+	podeUsar[prompt] = true
+
+	prompt:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if prompt.Enabled then
+			podeUsar[prompt] = true
+		end
+	end)
+end
+
+for _, obj in pairs(workspace:GetDescendants()) do
+	if obj:IsA("ProximityPrompt") then
+		monitorPrompt(obj)
+	end
+end
+
+workspace.DescendantAdded:Connect(function(obj)
+	if obj:IsA("ProximityPrompt") then
+		monitorPrompt(obj)
+	end
+end)
+
+local function autoCollect(char)
+	local hrp = char:WaitForChild("HumanoidRootPart")
+
+	while char.Parent do
+		task.wait(0.2)
+
+		if auto then
+			for prompt, ok in pairs(podeUsar) do
+				if prompt.Parent and prompt.Enabled and ok then
+					local parent = prompt.Parent
+
+					if parent:IsA("BasePart") then
+						local dist = (hrp.Position - parent.Position).Magnitude
+
+						if dist <= prompt.MaxActivationDistance then
+							fireproximityprompt(prompt)
+							podeUsar[prompt] = false
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+if player.Character then
+	task.spawn(function()
+		autoCollect(player.Character)
+	end)
+end
+
+player.CharacterAdded:Connect(function(char)
+	task.spawn(function()
+		autoCollect(char)
+	end)
+end)
